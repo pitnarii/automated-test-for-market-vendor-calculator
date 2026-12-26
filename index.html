@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Market vendor calculator</title>
+<meta name="claude:search" content="A market vendor calculator for practising software testing. Enter a unit price and weight to price an item, build a bill, remove items, and work out change, plus a basic four-function calculator. Large buttons on an ice-blue background, with the rules and limits listed for testers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e3f3f8);--card:light-dark(#ffffff,#0d3342);--line:light-dark(#b9dbe6,#1f4e60);--mute:light-dark(#43626d,#9cc0cc);--acc:#ff2e7e;--accink:#ffffff;--ok:light-dark(#0b6b3a,#6fe0a3);--err:light-dark(#b3123e,#ff8fb1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.05;margin:0}
+button,input,select{font:inherit;font-size:17px;color:inherit}
+button{min-height:48px;padding:0 18px;border-radius:12px;border:2px solid var(--ink);background:transparent;cursor:pointer;font-weight:600}
+button.main{background:var(--acc);border-color:var(--acc);color:var(--accink)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{width:100%;min-height:52px;padding:0 14px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-size:20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{max-width:1240px;margin:0 auto;padding:28px 16px 8px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(32px,6vw,48px)}
+header p{margin:6px 0 0;color:var(--mute)}
+nav{display:flex;gap:8px}
+nav button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header>
+  <div>
+    <h1>Market vendor calculator</h1>
+    <p>Price items by weight, build a bill and give change. Built for practising test cases.</p>
+  </div>
+  <nav role="tablist">
+    <button role="tab" id="tab-bill" aria-selected="true" data-testid="tab-bill">Bill</button>
+    <button role="tab" id="tab-basic" aria-selected="false" data-testid="tab-basic">Basic calculator</button>
+  </nav>
+</header>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.card{background:var(--card);border-radius:18px;padding:20px;display:grid;gap:14px;align-content:start}
+.card h2{font-size:24px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.tag{font:600 13px Inter,sans-serif;color:var(--mute)}
+label{display:grid;gap:6px;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.row>button{flex:1 1 140px}
+.big{font-family:"Space Grotesk",Inter,sans-serif;font-size:clamp(40px,8vw,64px);line-height:1;margin:0}
+.msg{margin:0;min-height:1.55em;font-weight:600}
+.msg.err{color:var(--err)}
+.msg.ok{color:var(--ok)}
+.hint{color:var(--mute);font-size:14px;margin:0}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:340px;overflow-y:auto}
+li{display:flex;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0}
+li span{font-variant-numeric:tabular-nums}
+li button{min-height:44px;padding:0 12px;border-width:1px;font-weight:400}
+.sum{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.calcrow{display:grid;grid-template-columns:minmax(0,1fr) 90px minmax(0,1fr);gap:10px;align-items:end}
+[hidden]{display:none!important}
+</style>
+<main>
+  <section id="view-bill" class="grid" aria-labelledby="tab-bill">
+    <div class="card">
+      <h2>Price an item <span class="tag">FR-02, FR-03</span></h2>
+      <label for="price">Unit price (THB)
+        <input id="price" inputmode="decimal" autocomplete="off" placeholder="45.00" data-testid="unit-price">
+      </label>
+      <label for="weight">Weight (kg) or quantity
+        <input id="weight" inputmode="decimal" autocomplete="off" placeholder="1.5" data-testid="weight">
+      </label>
+      <div class="row">
+        <button id="calc-price" data-testid="calc-price">= Price</button>
+        <button id="add-item" class="main" data-testid="add-item">Add to bill</button>
+      </div>
+      <p id="item-price" class="msg ok" data-testid="item-price" aria-live="polite"></p>
+      <p id="entry-error" class="msg err" data-testid="entry-error" role="alert"></p>
+      <div class="row"><button id="clear-entry" data-testid="clear-entry">Clear entry</button></div>
+      <p class="hint">Press Enter in the weight field to add the item.</p>
+    </div>
+
+    <div class="card">
+      <h2>Bill <span class="tag">FR-03, FR-04, FR-07</span></h2>
+      <div class="sum">
+        <span>Total (THB)</span>
+        <span id="item-count" class="tag" data-testid="item-count">0 / 50 items</span>
+      </div>
+      <p id="total" class="big" data-testid="total">0.00</p>
+      <ul id="items" data-testid="items"></ul>
+      <p id="empty" class="hint">No items yet.</p>
+      <div class="row">
+        <button id="cancel-bill" data-testid="cancel-bill">Cancel bill</button>
+      </div>
+      <div id="confirm-cancel" class="row" hidden>
+        <p class="msg err" style="flex-basis:100%">Cancel this bill? All items will be removed.</p>
+        <button id="confirm-yes" class="main" data-testid="confirm-cancel-yes">Yes, cancel</button>
+        <button id="confirm-no" data-testid="confirm-cancel-no">Keep bill</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Payment <span class="tag">FR-05, FR-06</span></h2>
+      <label for="paid">Amount paid (THB)
+        <input id="paid" inputmode="decimal" autocomplete="off" placeholder="500" data-testid="amount-paid">
+      </label>
+      <div class="row"><button id="pay" class="main" data-testid="pay">Calculate change</button></div>
+      <div class="sum"><span>Change (THB)</span></div>
+      <p id="change" class="big" data-testid="change">–</p>
+      <p id="pay-error" class="msg err" data-testid="pay-error" role="alert"></p>
+      <div class="row"><button id="next-customer" data-testid="next-customer" hidden>Next customer</button></div>
+    </div>
+  </section>
+
+  <section id="view-basic" class="grid" aria-labelledby="tab-basic" hidden>
+    <div class="card">
+      <h2>Basic calculator <span class="tag">FR-01</span></h2>
+      <div class="calcrow">
+        <label for="num-a">First number<input id="num-a" inputmode="decimal" autocomplete="off" data-testid="num-a"></label>
+        <label for="op">Operator
+          <select id="op" data-testid="operator">
+            <option value="+">+</option><option value="-">−</option><option value="*">×</option><option value="/">÷</option>
+          </select>
+        </label>
+        <label for="num-b">Second number<input id="num-b" inputmode="decimal" autocomplete="off" data-testid="num-b"></label>
+      </div>
+      <div class="row">
+        <button id="equals" class="main" data-testid="equals">=</button>
+        <button id="clear-basic" data-testid="clear-basic">Clear</button>
+      </div>
+      <p id="calc-result" class="big" data-testid="calc-result">–</p>
+      <p id="calc-error" class="msg err" data-testid="calc-error" role="alert"></p>
+    </div>
+  </section>
+</main>
+
+<style>
+details{max-width:1240px;margin:8px auto 40px;padding:0 16px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.rules{background:var(--card);border-radius:18px;padding:8px 20px;overflow-x:auto}
+.rules table{width:100%;border-collapse:collapse;font-size:15px}
+.rules td,.rules th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+</style>
+<details>
+  <summary>Rules and limits (for writing test cases)</summary>
+  <div class="rules scroll">
+    <table>
+      <thead><tr><th>Rule</th><th>Value</th><th>Requirement</th></tr></thead>
+      <tbody id="rules"></tbody>
+    </table>
+  </div>
+</details>
+
+<script type="module">
+// Market Vendor Calculator: core logic (FR-01 to FR-07)
+// Money is kept in satang (1 THB = 100 satang) and weights in thousandths,
+// using BigInt, so there are no floating-point errors (e.g. 0.1 * 3 = 0.30).
+
+export const LIMITS = {
+  PRICE_MIN: 1n,          // 0.01 THB (in satang)
+  PRICE_MAX: 999999n,     // 9,999.99 THB
+  WEIGHT_MIN: 1n,         // 0.001 (in thousandths)
+  WEIGHT_MAX: 100000n,    // 100.000
+  NUMBER_MAX: 999999999n, // 9,999,999.99: largest number in the basic calculator (FR-01)
+  BILL_MAX: 99999999n,    // 999,999.99 THB: largest bill total (FR-03)
+  MAX_ITEMS: 50,          // items per bill (FR-03)
+};
+
+export class CalcError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// Reads text such as "1,234.5" into a BigInt scaled by 10^decimals.
+// Rejects empty input, non-numbers and too many decimal places.
+export function parseFixed(input, decimals, label) {
+  const s = String(input ?? "").trim().replace(/,/g, "");
+  if (s === "") throw new CalcError("EMPTY", `Please enter ${label}`);
+  if (!/^-?\d+(\.\d+)?$/.test(s)) throw new CalcError("NOT_A_NUMBER", `${cap(label)} must be a number`);
+  const neg = s.startsWith("-");
+  const [whole, frac = ""] = (neg ? s.slice(1) : s).split(".");
+  if (frac.length > decimals) {
+    throw new CalcError("TOO_MANY_DECIMALS", `${cap(label)} can have at most ${decimals} decimal places`);
+  }
+  const scaled = BigInt(whole + frac.padEnd(decimals, "0"));
+  return neg ? -scaled : scaled;
+}
+
+// n / d rounded half away from zero (2.005 -> 2.01, -2.005 -> -2.01). d must be > 0.
+function divRound(n, d) {
+  const neg = n < 0n;
+  const a = neg ? -n : n;
+  const q = (a * 2n + d) / (2n * d);
+  return neg ? -q : q;
+}
+
+// Satang (BigInt) -> "1,234.50"
+export function formatMoney(satang) {
+  const neg = satang < 0n;
+  const a = neg ? -satang : satang;
+  const baht = (a / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `${neg ? "-" : ""}${baht}.${(a % 100n).toString().padStart(2, "0")}`;
+}
+
+// ---------- FR-01: basic arithmetic ----------
+// Inputs up to 2 decimal places; result rounded half up to 2 decimal places.
+export function calculate(a, op, b) {
+  const x = parseFixed(a, 2, "first number");
+  const y = parseFixed(b, 2, "second number");
+  for (const v of [x, y]) {
+    if (v > LIMITS.NUMBER_MAX || v < -LIMITS.NUMBER_MAX) {
+      throw new CalcError("NUMBER_TOO_LARGE", "Numbers must be between -9,999,999.99 and 9,999,999.99");
+    }
+  }
+  let r;
+  switch (op) {
+    case "+": r = x + y; break;
+    case "-": r = x - y; break;
+    case "*": r = divRound(x * y, 100n); break;
+    case "/":
+      if (y === 0n) throw new CalcError("DIVIDE_BY_ZERO", "Cannot divide by zero");
+      r = y < 0n ? divRound(-x * 100n, -y) : divRound(x * 100n, y);
+      break;
+    default: throw new CalcError("UNKNOWN_OPERATOR", `Unknown operator: ${op}`);
+  }
+  return formatMoney(r);
+}
+
+// ---------- FR-02: item price = unit price x weight/quantity ----------
+export function itemPriceSatang(price, weight) {
+  const p = parseFixed(price, 2, "unit price");
+  const w = parseFixed(weight, 3, "weight");
+  if (p < LIMITS.PRICE_MIN) throw new CalcError("PRICE_TOO_LOW", "Unit price must be greater than 0");
+  if (p > LIMITS.PRICE_MAX) throw new CalcError("PRICE_TOO_HIGH", "Unit price cannot be more than 9,999.99");
+  if (w < LIMITS.WEIGHT_MIN) throw new CalcError("WEIGHT_TOO_LOW", "Weight must be greater than 0");
+  if (w > LIMITS.WEIGHT_MAX) throw new CalcError("WEIGHT_TOO_HIGH", "Weight cannot be more than 100.000");
+  // p is in satang, w in thousandths, so p*w / 1000 is satang
+  return divRound(p * w, 1000n);
+}
+
+export function itemPrice(price, weight) {
+  return formatMoney(itemPriceSatang(price, weight));
+}
+
+// ---------- FR-03 to FR-07: the bill ----------
+export class Bill {
+  constructor() {
+    this.items = [];
+    this.nextId = 1;
+  }
+
+  // FR-03: add an item to the running total
+  addItem(price, weight) {
+    if (this.items.length >= LIMITS.MAX_ITEMS) {
+      throw new CalcError("TOO_MANY_ITEMS", `A bill can have at most ${LIMITS.MAX_ITEMS} items`);
+    }
+    const amount = itemPriceSatang(price, weight);
+    if (amount === 0n) {
+      throw new CalcError("ITEM_ZERO", "Item price rounds to 0.00 and cannot be added");
+    }
+    if (this.totalSatang() + amount > LIMITS.BILL_MAX) {
+      throw new CalcError("BILL_TOO_HIGH", "Bill total cannot be more than 999,999.99");
+    }
+    const item = {
+      id: this.nextId++,
+      price: String(price).trim(),
+      weight: String(weight).trim(),
+      amount,
+    };
+    this.items.push(item);
+    return item;
+  }
+
+  // FR-04: remove one item without clearing the bill
+  removeItem(id) {
+    const i = this.items.findIndex((it) => it.id === id);
+    if (i === -1) throw new CalcError("ITEM_NOT_FOUND", "Item not found");
+    this.items.splice(i, 1);
+  }
+
+  totalSatang() {
+    return this.items.reduce((sum, it) => sum + it.amount, 0n);
+  }
+
+  total() {
+    return formatMoney(this.totalSatang());
+  }
+
+  // FR-05 and FR-06: change due, or a warning if the amount paid is too low
+  change(paid) {
+    if (this.items.length === 0) throw new CalcError("BILL_EMPTY", "Add at least one item before payment");
+    const p = parseFixed(paid, 2, "amount paid");
+    const t = this.totalSatang();
+    if (p < t) {
+      throw new CalcError("INSUFFICIENT", `Insufficient amount: ${formatMoney(t - p)} more needed`);
+    }
+    return formatMoney(p - t);
+  }
+
+  // FR-07: cancel the whole bill
+  cancel() {
+    this.items = [];
+  }
+}
+
+
+{
+  const $ = (id) => document.getElementById(id);
+  const bill = new Bill();
+  let pendingCancel = false;
+
+  const rules = [
+    ["Unit price range", "0.01 – 9,999.99 THB, up to 2 decimal places", "FR-02"],
+    ["Weight / quantity range", "0.001 – 100.000, up to 3 decimal places", "FR-02"],
+    ["Rounding", "Half up to 2 decimal places (2.005 → 2.01)", "FR-01, FR-02"],
+    ["Commas", "Allowed as thousands separators (9,999.99)", "FR-02"],
+    ["Item price of 0.00", "Can be calculated, but cannot be added to the bill", "FR-03"],
+    ["Items per bill", "Up to 50", "FR-03"],
+    ["Bill total", "Up to 999,999.99 THB", "FR-03"],
+    ["Basic calculator numbers", "-9,999,999.99 to 9,999,999.99, up to 2 decimals", "FR-01"],
+    ["Divide by zero", "Shows “Cannot divide by zero”", "FR-01"],
+    ["Amount paid", "Up to 2 decimals; less than the total shows a warning", "FR-05, FR-06"],
+    ["Cancel bill", "Asks for confirmation first", "FR-07"],
+  ];
+  $("rules").innerHTML = rules
+    .map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("");
+
+  const setMsg = (el, text) => { el.textContent = text; };
+
+  function renderBill() {
+    const list = $("items");
+    list.replaceChildren(...bill.items.map((it, i) => {
+      const li = document.createElement("li");
+      li.dataset.testid = `item-${i + 1}`;
+      const label = document.createElement("span");
+      label.textContent = `${i + 1}. ${it.price} × ${it.weight} = ${formatMoney(it.amount)}`;
+      const btn = document.createElement("button");
+      btn.textContent = "Remove";
+      btn.dataset.testid = `remove-item-${i + 1}`;
+      btn.setAttribute("aria-label", `Remove item ${i + 1}`);
+      btn.addEventListener("click", () => {
+        bill.removeItem(it.id);
+        resetPayment();
+        renderBill();
+      });
+      li.append(label, btn);
+      return li;
+    }));
+    $("total").textContent = bill.total();
+    $("item-count").textContent = `${bill.items.length} / ${LIMITS.MAX_ITEMS} items`;
+    $("empty").hidden = bill.items.length > 0;
+    save();
+  }
+
+  function resetPayment() {
+    $("change").textContent = "–";
+    setMsg($("pay-error"), "");
+    $("next-customer").hidden = true;
+  }
+
+  // FR-02: show the item price
+  $("calc-price").addEventListener("click", () => {
+    setMsg($("entry-error"), "");
+    try {
+      setMsg($("item-price"), `Item price: ${itemPrice($("price").value, $("weight").value)} THB`);
+    } catch (e) {
+      setMsg($("item-price"), "");
+      setMsg($("entry-error"), e.message);
+    }
+  });
+
+  // FR-03: add to bill
+  function addItem() {
+    setMsg($("entry-error"), "");
+    try {
+      const it = bill.addItem($("price").value, $("weight").value);
+      setMsg($("item-price"), `Added: ${formatMoney(it.amount)} THB`);
+      $("weight").value = "";
+      resetPayment();
+      renderBill();
+      $("weight").focus();
+    } catch (e) {
+      setMsg($("item-price"), "");
+      setMsg($("entry-error"), e.message);
+    }
+  }
+  $("add-item").addEventListener("click", addItem);
+  $("weight").addEventListener("keydown", (e) => { if (e.key === "Enter") addItem(); });
+
+  // FR-07: clear the current entry
+  $("clear-entry").addEventListener("click", () => {
+    $("price").value = "";
+    $("weight").value = "";
+    setMsg($("item-price"), "");
+    setMsg($("entry-error"), "");
+    save();
+    $("price").focus();
+  });
+
+  // FR-07: cancel the bill, with confirmation
+  $("cancel-bill").addEventListener("click", () => {
+    if (bill.items.length === 0) return;
+    $("confirm-cancel").hidden = false;
+    $("confirm-yes").focus();
+  });
+  $("confirm-yes").addEventListener("click", () => {
+    bill.cancel();
+    $("confirm-cancel").hidden = true;
+    $("paid").value = "";
+    resetPayment();
+    renderBill();
+  });
+  $("confirm-no").addEventListener("click", () => { $("confirm-cancel").hidden = true; });
+
+  // FR-05, FR-06: change
+  function pay() {
+    setMsg($("pay-error"), "");
+    try {
+      $("change").textContent = bill.change($("paid").value);
+      $("next-customer").hidden = false;
+    } catch (e) {
+      $("change").textContent = "–";
+      $("next-customer").hidden = true;
+      setMsg($("pay-error"), e.message);
+    }
+  }
+  $("pay").addEventListener("click", pay);
+  $("paid").addEventListener("keydown", (e) => { if (e.key === "Enter") pay(); });
+
+  // Start a new bill after payment
+  $("next-customer").addEventListener("click", () => {
+    bill.cancel();
+    $("paid").value = "";
+    $("price").value = "";
+    $("weight").value = "";
+    setMsg($("item-price"), "");
+    resetPayment();
+    renderBill();
+    $("price").focus();
+  });
+
+  // FR-01: basic calculator
+  $("equals").addEventListener("click", () => {
+    setMsg($("calc-error"), "");
+    try {
+      $("calc-result").textContent = calculate($("num-a").value, $("op").value, $("num-b").value);
+    } catch (e) {
+      $("calc-result").textContent = "–";
+      setMsg($("calc-error"), e.message);
+    }
+  });
+  $("clear-basic").addEventListener("click", () => {
+    $("num-a").value = "";
+    $("num-b").value = "";
+    $("calc-result").textContent = "–";
+    setMsg($("calc-error"), "");
+    save();
+  });
+
+  // Tabs
+  function showTab(name) {
+    const isBill = name !== "basic";
+    $("tab-bill").setAttribute("aria-selected", isBill);
+    $("tab-basic").setAttribute("aria-selected", !isBill);
+    $("view-bill").hidden = !isBill;
+    $("view-basic").hidden = isBill;
+  }
+  $("tab-bill").addEventListener("click", () => { showTab("bill"); save(); });
+  $("tab-basic").addEventListener("click", () => { showTab("basic"); save(); });
+
+  // Keep fields and the bill when the page reloads
+  const fields = ["price", "weight", "paid", "num-a", "op", "num-b"];
+  function state() {
+    return {
+      fields: Object.fromEntries(fields.map(f => [f, $(f).value])),
+      items: bill.items.map(it => [it.price, it.weight]),
+      tab: $("view-basic").hidden ? "bill" : "basic",
+    };
+  }
+  function save() {}
+  function start(data) {
+    for (const [f, v] of Object.entries(data.fields || {})) if ($(f)) $(f).value = v;
+    for (const [p, w] of data.items || []) { try { bill.addItem(p, w); } catch {} }
+    showTab(data.tab || "bill");
+    renderBill();
+  }
+  for (const f of fields) $(f).addEventListener("input", () => save());
+  window.claude?.hot?.snapshot?.(() => state());
+  window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
